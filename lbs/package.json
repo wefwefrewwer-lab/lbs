@@ -1,0 +1,12 @@
+{
+  "name": "lbs-monitor",
+  "version": "1.0.0",
+  "description": "Little Big Snake live server monitor",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

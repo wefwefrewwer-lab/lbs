@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LBS Live Monitor</title>
+<link rel="preconnect" href="https://unpkg.com">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<style>
+    :root {
+        --bg-0:       #07080c;
+        --bg-1:       #0d1018;
+        --panel:      #131724;
+        --panel-2:    #1a1f30;
+        --panel-3:    #232a3f;
+        --border:     #232a3a;
+        --border-2:   #2f374b;
+        --text:       #e8ecf6;
+        --text-dim:   #8893ab;
+        --text-faint: #586075;
+        --green:      #4ade80;
+        --blue:       #60a5fa;
+        --violet:     #a78bfa;
+        --amber:      #f59e0b;
+        --red:        #ef4444;
+        --crown:      #fbbf24;
+        --pc:         #60a5fa;
+        --mobile:     #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+        margin: 0; padding: 0;
+        background:
+            radial-gradient(1200px 600px at 80% -10%, rgba(96,165,250,.06), transparent 60%),
+            radial-gradient(900px 500px at -10% 110%, rgba(167,139,250,.06), transparent 60%),
+            var(--bg-0);
+        color: var(--text);
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+        font-size: 14px;
+        min-height: 100vh;
+    }
+    ::-webkit-scrollbar       { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb { background: #1f2638; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb:hover { background: #2c354b; }
+    button { font: inherit; }
+
+    [data-lucide] { width: 14px; height: 14px; stroke-width: 2; vertical-align: -2px; }
+    .ic-sm [data-lucide] { width: 12px; height: 12px; }
+    .ic-lg [data-lucide] { width: 16px; height: 16px; }
+
+    header {
+        position: sticky; top: 0; z-index: 20;
+        background: rgba(7,8,12,.85);
+        backdrop-filter: blur(12px) saturate(1.1);
+        border-bottom: 1px solid var(--border);
+        padding: 14px 24px;
+    }
+    .top-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand .logo {
+        width: 32px; height: 32px; border-radius: 8px;
+        background: linear-gradient(135deg, #4ade80 0%, #60a5fa 100%);
+        display: grid; place-items: center; color: #07080c;
+        box-shadow: 0 0 18px rgba(74,222,128,.25);
+    }
+    .brand .logo [data-lucide] { width: 18px; height: 18px; stroke-width: 2.5; }
+    h1 { font-size: 17px; margin: 0; font-weight: 700; letter-spacing: .2px; }
+    h1 .sub { color: var(--text-dim); font-weight: 400; margin-left: 8px; font-size: 12px; }
+    .conn-badge {
+        margin-left: auto;
+        display: inline-flex; align-items: center; gap: 6px;
+        background: var(--panel); border: 1px solid var(--border);
+        padding: 5px 12px; border-radius: 999px; font-size: 12px; color: var(--text-dim);
+    }
+
+    .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+    }
+    .stat {
+        background: linear-gradient(180deg, var(--panel) 0%, var(--bg-1) 100%);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 14px;
+        position: relative; overflow: hidden;
+    }
+    .stat::before {
+        content: ''; position: absolute; inset: 0;
+        background: radial-gradient(120px 60px at 100% 0%, rgba(96,165,250,.08), transparent 70%);
+        pointer-events: none;
+    }
+    .stat .label {
+        color: var(--text-faint); font-size: 10px; text-transform: uppercase;
+        letter-spacing: 1px; font-weight: 600;
+        display: flex; align-items: center; gap: 6px;
+    }
+    .stat .value {
+        font-size: 20px; font-weight: 700; margin-top: 4px;
+        font-variant-numeric: tabular-nums;
+    }
+    .stat .hint  {
+        color: var(--text-dim); font-size: 11px; margin-top: 2px;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .stat.accent-green   .value { color: var(--green); }
+    .stat.accent-blue    .value { color: var(--blue);  }
+    .stat.accent-amber   .value { color: var(--crown); }
+
+    .tabs {
+        display: flex; gap: 2px; margin-top: 14px;
+        border-bottom: 1px solid var(--border);
+    }
+    .tab {
+        background: transparent; border: none;
+        color: var(--text-dim); padding: 10px 16px;
+        cursor: pointer; font-size: 13px; font-weight: 500;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px; display: flex; align-items: center; gap: 6px;
+    }
+    .tab.active { color: var(--text); border-bottom-color: var(--blue); }
+    .tab:hover  { color: var(--text); }
+    .tab .count {
+        background: var(--red); color: #fff;
+        padding: 1px 7px; border-radius: 999px; font-size: 10px;
+        font-weight: 700;
+    }
+
+    .controls {
+        display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;
+        align-items: center;
+    }
+    .search-box {
+        display: flex; align-items: center; gap: 8px;
+        background: var(--panel); border: 1px solid var(--border);
+        padding: 0 12px; border-radius: 8px; min-width: 240px; flex: 0 1 320px;
+        color: var(--text-dim);
+    }
+    .search-box input {
+        background: transparent; border: none; color: var(--text);
+        padding: 7px 0; outline: none; font-size: 13px; width: 100%;
+    }
+    .controls select {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 7px 12px;
+        border-radius: 8px;
+        font-size: 13px; outline: none;
+    }
+    .controls select:focus { border-color: var(--blue); background: var(--panel-2); }
+
+    .pill-group { display: flex; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .pill {
+        padding: 7px 14px; cursor: pointer; font-size: 12px; font-weight: 500;
+        color: var(--text-dim); border: none; background: transparent;
+        transition: background .15s, color .15s;
+        display: flex; align-items: center; gap: 6px;
+    }
+    .pill.active { background: var(--panel-2); color: var(--text); }
+    .pill:hover:not(.active) { color: var(--text); background: rgba(255,255,255,.02); }
+    .pill .count {
+        background: var(--panel-3); color: var(--text-dim);
+        padding: 1px 6px; border-radius: 999px; font-size: 10px;
+    }
+    .pill.active .count { background: var(--blue); color: #07080c; }
+
+    .toggle-label {
+        display: flex; align-items: center; gap: 6px;
+        color: var(--text-dim); font-size: 12px;
+        background: var(--panel); border: 1px solid var(--border);
+        padding: 7px 10px; border-radius: 8px; cursor: pointer;
+        user-select: none;
+    }
+    .toggle-label input { accent-color: var(--blue); }
+
+    .region-row {
+        display: flex; gap: 6px; flex-wrap: wrap;
+        margin-top: 10px;
+    }
+
+    main { padding: 20px 24px; }
+
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+        gap: 14px;
+    }
+    .card {
+        background: linear-gradient(180deg, var(--panel) 0%, var(--bg-1) 100%);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        display: flex; flex-direction: column;
+        transition: border-color .15s;
+    }
+    .card.hidden { display: none; }
+    .card.pinned { border-color: rgba(251,191,36,.4); }
+    .card.pinned .card-head { background: linear-gradient(180deg, rgba(251,191,36,.07), transparent); }
+    .card:hover { border-color: var(--border-2); }
+    .card.pinned:hover { border-color: rgba(251,191,36,.6); }
+    .card-head {
+        padding: 10px 14px;
+        display: flex; align-items: center; gap: 8px;
+        border-bottom: 1px solid var(--border);
+        background: rgba(255,255,255,.015);
+    }
+    .dot {
+        width: 8px; height: 8px; border-radius: 50%;
+        background: var(--text-faint); flex: 0 0 auto;
+        position: relative;
+    }
+    .dot.connected    { background: var(--green); box-shadow: 0 0 8px rgba(74,222,128,.6); }
+    .dot.connected::after {
+        content: ''; position: absolute; inset: -3px; border-radius: 50%;
+        border: 1px solid rgba(74,222,128,.4);
+        animation: pulse 2s ease-out infinite;
+    }
+    .dot.connecting   { background: var(--amber); }
+    .dot.disconnected { background: var(--red); }
+    @keyframes pulse {
+        0%   { transform: scale(.8); opacity: 1; }
+        100% { transform: scale(2.2); opacity: 0; }
+    }
+    .card-name { font-weight: 600; font-size: 14px; }
+    .flag      { font-size: 14px; line-height: 1; }
+    .badge {
+        font-size: 10px; padding: 2px 7px;
+        border-radius: 4px; font-weight: 700; letter-spacing: .5px;
+    }
+    .badge.pc     { background: rgba(96,165,250,.15);  color: var(--pc); }
+    .badge.mobile { background: rgba(167,139,250,.15); color: var(--mobile); }
+
+    .card-meta {
+        margin-left: auto; color: var(--text-dim); font-size: 11px;
+        font-variant-numeric: tabular-nums; text-align: right; line-height: 1.3;
+    }
+    .card-meta .live { color: var(--green); font-weight: 600; }
+
+    .icon-btn {
+        background: var(--panel-2); border: 1px solid var(--border-2);
+        color: var(--text-dim); cursor: pointer;
+        padding: 5px 7px; border-radius: 6px;
+        transition: all .15s;
+        display: flex; align-items: center; gap: 4px;
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--blue); background: rgba(96,165,250,.08); }
+    .icon-btn.active { color: var(--crown); border-color: rgba(251,191,36,.5); background: rgba(251,191,36,.08); }
+    .card-head .icon-btn { padding: 4px 6px; }
+
+    .card-spark {
+        height: 24px;
+        padding: 0 8px;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg-1);
+        display: flex; align-items: center; justify-content: space-between;
+        font-size: 10px; color: var(--text-faint); font-variant-numeric: tabular-nums;
+    }
+    .spark-svg { flex: 1; height: 18px; }
+    .spark-label { white-space: nowrap; }
+
+    .table { display: grid; grid-template-columns: 28px 1fr auto auto; font-variant-numeric: tabular-nums; }
+    .row > div {
+        padding: 6px 12px;
+        border-top: 1px solid var(--border);
+        align-self: center;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .row { display: contents; }
+    .row.empty-row > div { padding: 0; border: 0; height: 0; }
+    .row:first-child > div { border-top: none; }
+    .row.head > div {
+        font-size: 9px; color: var(--text-faint);
+        text-transform: uppercase; letter-spacing: 1px; font-weight: 600;
+        background: rgba(255,255,255,.015); padding: 6px 12px; border-top: none;
+    }
+    .row .rank { color: var(--text-dim); }
+    .row.top1 .rank { color: var(--crown);  font-weight: 700; }
+    .row.top2 .rank { color: #cbd5e1;       font-weight: 600; }
+    .row.top3 .rank { color: #d97706;       font-weight: 600; }
+    .row .name      { font-weight: 500; cursor: pointer; transition: color .1s; }
+    .row .name:hover { color: var(--blue); }
+    .row .mass      { color: var(--green); font-weight: 500; }
+    .row .crowns    { color: var(--crown); font-weight: 600; }
+    .row .crowns.zero { color: var(--text-faint); opacity: .5; }
+
+    .empty-state {
+        padding: 28px; text-align: center; color: var(--text-faint); font-size: 12px;
+        border-top: 1px solid var(--border);
+    }
+
+    .rtt-badge {
+        font-size: 9px; padding: 1px 6px;
+        background: var(--panel-3); color: var(--text-dim);
+        border-radius: 4px; font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+    .rtt-badge.fast { color: var(--green); }
+    .rtt-badge.mid  { color: var(--amber); }
+    .rtt-badge.slow { color: var(--red); }
+
+    .readme-wrap {
+        max-width: 760px; margin: 0 auto;
+        display: flex; flex-direction: column; gap: 14px;
+    }
+    .readme-hero {
+        background: linear-gradient(180deg, var(--panel) 0%, var(--bg-1) 100%);
+        border: 1px solid var(--border-2);
+        border-radius: 14px;
+        padding: 22px 24px;
+        position: relative; overflow: hidden;
+    }
+    .readme-hero::before {
+        content: ''; position: absolute; inset: 0;
+        background: radial-gradient(400px 200px at 100% 0%, rgba(74,222,128,.08), transparent 60%);
+        pointer-events: none;
+    }
+    .readme-hello { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+    .readme-hero p { margin: 6px 0; line-height: 1.6; color: var(--text); }
+    .readme-hero p.muted { color: var(--text-dim); font-size: 13px; }
+
+    .readme-section {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px 22px;
+    }
+    .readme-section h3 {
+        margin: 0 0 10px 0; font-size: 15px;
+        display: flex; align-items: center; gap: 8px;
+    }
+    .readme-section h3 [data-lucide] { width: 16px; height: 16px; color: var(--blue); }
+    .readme-section p { line-height: 1.6; margin: 8px 0; color: var(--text); }
+    .readme-section p.muted { color: var(--text-dim); font-size: 12px; }
+    .readme-section ul { padding-left: 22px; margin: 8px 0; line-height: 1.7; }
+    .readme-section li { margin: 4px 0; }
+    .readme-section code {
+        background: var(--bg-1); border: 1px solid var(--border);
+        padding: 1px 6px; border-radius: 4px;
+        font-size: 12px; color: var(--blue);
+    }
+    .readme-section a { color: var(--blue); }
+    .readme-section.warn   { border-color: rgba(245,158,11,.35); background: linear-gradient(180deg, rgba(245,158,11,.04), var(--panel)); }
+    .readme-section.warn h3 [data-lucide] { color: var(--amber); }
+    .readme-section.devs   { border-color: rgba(96,165,250,.3); }
+    .readme-section.discord{ border-color: rgba(167,139,250,.35); background: linear-gradient(180deg, rgba(167,139,250,.04), var(--panel)); }
+    .readme-section.discord h3 [data-lucide] { color: var(--violet); }
+
+    .discord-link {
+        display: inline-flex; align-items: center; gap: 10px;
+        background: linear-gradient(135deg, #5865F2, #404eed);
+        color: #fff !important; text-decoration: none;
+        padding: 10px 16px; border-radius: 10px;
+        font-weight: 600; font-size: 13px;
+        margin: 6px 0;
+        transition: transform .15s, box-shadow .15s;
+        box-shadow: 0 6px 18px rgba(88,101,242,.25);
+    }
+    .discord-link:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(88,101,242,.4); }
+    .discord-link [data-lucide] { width: 14px; height: 14px; }
+
+    .disclaimer-card { width: 580px; max-width: 95vw; }
+    .disclaimer-card h3 { margin: 0 0 4px 0; font-size: 17px; }
+    .disclaimer-sub { color: var(--text-dim); font-size: 12px; margin-bottom: 14px; }
+    .beta-tag {
+        display: inline-block; vertical-align: 2px; margin-left: 8px;
+        background: linear-gradient(135deg, var(--amber), var(--red));
+        color: #fff; padding: 1px 7px; border-radius: 4px;
+        font-size: 10px; font-weight: 700; letter-spacing: 1px;
+    }
+    .disc-tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+    .disc-tab {
+        background: transparent; border: none;
+        color: var(--text-dim); padding: 8px 14px;
+        cursor: pointer; font-size: 13px; font-weight: 500;
+        border-bottom: 2px solid transparent; margin-bottom: -1px;
+        display: flex; align-items: center; gap: 6px;
+    }
+    .disc-tab.active { color: var(--text); border-bottom-color: var(--blue); }
+    .disc-section { display: none; font-size: 13px; line-height: 1.55; }
+    .disc-section.active { display: block; }
+    .disc-section ul { margin: 8px 0; padding-left: 18px; }
+    .disc-section li { margin: 4px 0; color: var(--text); }
+    .disc-section li b { color: var(--text); }
+    .disc-section .muted { color: var(--text-dim); }
+    .disc-callout {
+        background: rgba(96,165,250,.06);
+        border: 1px solid rgba(96,165,250,.25);
+        border-radius: 8px; padding: 10px 12px; margin: 8px 0;
+        font-size: 12px; color: var(--text-dim);
+    }
+    .disc-callout b { color: var(--text); }
+    .disc-foot {
+        display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px;
+    }
+    .btn-primary {
+        background: var(--blue); color: #07080c;
+        border: none; padding: 8px 16px;
+        border-radius: 8px; font-weight: 600; cursor: pointer;
+        font-size: 13px;
+        display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+
+    .header-info-btn {
+        background: var(--panel); border: 1px solid var(--border);
+        color: var(--text-dim); cursor: pointer;
+        padding: 5px 10px; border-radius: 999px;
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 12px;
+    }
+    .header-info-btn:hover { color: var(--text); border-color: var(--border-2); }
+
+    .kill-feed {
+        max-width: 760px; margin: 0 auto;
+        display: flex; flex-direction: column; gap: 6px;
+    }
+    .kill-row {
+        background: var(--panel); border: 1px solid var(--border);
+        border-radius: 10px; padding: 10px 14px;
+        display: grid; grid-template-columns: 28px 1fr auto auto auto;
+        align-items: center; gap: 10px;
+        font-variant-numeric: tabular-nums;
+        animation: killIn .35s ease;
+    }
+    @keyframes killIn {
+        from { opacity: 0; transform: translateY(-4px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+    .kill-row .skull { color: var(--red); }
+    .kill-row .name  { font-weight: 600; }
+    .kill-row .mass  { color: var(--green); font-weight: 600; }
+    .kill-row .crowns{ color: var(--crown); font-weight: 600; }
+    .kill-row .arena { color: var(--text-dim); font-size: 12px; }
+    .kill-row .ago   { color: var(--text-faint); font-size: 11px; }
+    .kill-empty {
+        padding: 40px; text-align: center; color: var(--text-faint);
+        background: var(--panel); border: 1px dashed var(--border-2);
+        border-radius: 10px;
+    }
+
+    .global-wrap {
+        max-width: 1100px; margin: 0 auto;
+        background: var(--panel); border: 1px solid var(--border);
+        border-radius: 12px; overflow: hidden;
+    }
+    .global-table {
+        display: grid;
+        grid-template-columns: 60px 1fr 110px 90px 200px 110px;
+    }
+    .global-table .row > div { padding: 9px 14px; }
+    .global-table .row .arena { color: var(--text-dim); font-size: 12px; }
+    .global-table .row .arena .flag { margin-right: 4px; }
+
+    .modal {
+        position: fixed; inset: 0;
+        background: rgba(0,0,0,.65); backdrop-filter: blur(4px);
+        display: none; align-items: center; justify-content: center;
+        z-index: 100; padding: 20px;
+    }
+    .modal.open { display: flex; }
+    .modal-card {
+        background: var(--panel); border: 1px solid var(--border-2);
+        border-radius: 14px; padding: 18px; min-width: 320px; max-width: 95vw;
+        max-height: 90vh; overflow: auto;
+        box-shadow: 0 20px 60px rgba(0,0,0,.5);
+    }
+    .modal-card h3 { margin: 0 0 12px 0; font-size: 16px; }
+    .kv { display: grid; grid-template-columns: 110px 1fr; gap: 5px 14px; font-size: 13px; }
+    .kv .k { color: var(--text-dim); }
+    .modal-card .close {
+        cursor: pointer; color: var(--text-dim);
+        width: 26px; height: 26px; display: grid; place-items: center;
+        border-radius: 6px; transition: background .1s, color .1s;
+        border: 1px solid var(--border-2); background: var(--panel-2);
+    }
+    .modal-card .close:hover { color: var(--text); background: rgba(255,255,255,.05); }
+
+    .map-modal-card { width: 760px; max-width: 95vw; }
+    .map-head {
+        display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+    }
+    .map-head h3 { margin: 0; flex: 1; }
+    .map-stats {
+        display: flex; gap: 14px; margin-bottom: 12px;
+        color: var(--text-dim); font-size: 12px; flex-wrap: wrap;
+    }
+    .map-stats b { color: var(--text); font-variant-numeric: tabular-nums; }
+    .map-canvas-wrap {
+        position: relative;
+        background: radial-gradient(ellipse at center, #0f1422 0%, #06080d 100%);
+        border: 1px solid var(--border-2);
+        border-radius: 10px;
+        overflow: hidden;
+        aspect-ratio: 1; max-height: 60vh;
+        cursor: grab;
+        touch-action: none;
+    }
+    .map-canvas-wrap.grabbing { cursor: grabbing; }
+    #mapCanvas { width: 100%; height: 100%; display: block; }
+    .map-toolbar {
+        position: absolute; top: 8px; right: 8px;
+        display: flex; flex-direction: column; gap: 4px;
+    }
+    .map-toolbar .icon-btn { background: rgba(19,23,36,.85); }
+    .map-bottom {
+        margin-top: 10px; display: flex; align-items: center;
+        justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .map-legend {
+        display: flex; gap: 12px; flex-wrap: wrap;
+        color: var(--text-dim); font-size: 11px;
+    }
+    .map-legend .lg { display: flex; align-items: center; gap: 6px; }
+    .map-legend .swatch { width: 10px; height: 10px; border-radius: 50%; }
+
+    .map-toggles { display: flex; gap: 6px; flex-wrap: wrap; }
+    .map-toggles .toggle-label { padding: 4px 8px; font-size: 11px; }
+
+    @media (max-width: 600px) {
+        header { padding: 12px 14px; }
+        main   { padding: 14px; }
+        .grid           { grid-template-columns: 1fr; }
+        .global-table   { grid-template-columns: 40px 1fr 80px 60px; }
+        .global-table .col-arena, .global-table .col-acc { display: none; }
+        .map-modal-card { width: 100%; }
+    }
+</style>
+</head>
+<body>
+<header>
+    <div class="top-row">
+        <div class="brand">
+            <div class="logo" style="font-size:18px">🐍</div>
+            <h1>LBS Monitor <span class="beta-tag">BETA</span> <span class="sub">Little Big Snake live arena tracker</span></h1>
+        </div>
+        <button class="header-info-btn" id="infoBtn" title="About / Disclaimer">
+            <i data-lucide="info"></i> About
+        </button>
+        <div class="conn-badge">
+            <span id="connDot" class="dot disconnected"></span>
+            <span id="connText">connecting…</span>
+        </div>
+    </div>
+
+    <div class="stats">
+        <div class="stat accent-green">
+            <div class="label"><i data-lucide="wifi"></i> Servers online</div>
+            <div class="value" id="stConnected">0 / 0</div>
+            <div class="hint" id="stConnectedHint">PC + Mobile</div>
+        </div>
+        <div class="stat accent-blue">
+            <div class="label"><i data-lucide="zap"></i> Active snakes</div>
+            <div class="value" id="stActive">0</div>
+            <div class="hint">currently in any arena</div>
+        </div>
+        <div class="stat">
+            <div class="label"><i data-lucide="users"></i> Tracked players</div>
+            <div class="value" id="stPlayers">0</div>
+            <div class="hint">aggregate of every top-10</div>
+        </div>
+        <div class="stat accent-green">
+            <div class="label"><i data-lucide="trending-up"></i> Biggest snake</div>
+            <div class="value" id="stBiggest">—</div>
+            <div class="hint" id="stBiggestHint">—</div>
+        </div>
+        <div class="stat accent-amber">
+            <div class="label"><i data-lucide="crown"></i> Most crowns</div>
+            <div class="value" id="stCrowns">—</div>
+            <div class="hint" id="stCrownsHint">—</div>
+        </div>
+        <div class="stat">
+            <div class="label"><i data-lucide="award"></i> Total crowns</div>
+            <div class="value" id="stCrownTotal">0</div>
+            <div class="hint">across all top-10s</div>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <button class="tab active" data-tab="grid"><i data-lucide="layout-grid"></i> Servers</button>
+        <button class="tab"        data-tab="global"><i data-lucide="trophy"></i> Global Top</button>
+        <button class="tab"        data-tab="crowns"><i data-lucide="crown"></i> Crown Leaders</button>
+        <button class="tab"        data-tab="kills"><i data-lucide="skull"></i> Kill Feed <span class="count" id="killBadge" style="display:none">0</span></button>
+        <button class="tab"        data-tab="readme"><i data-lucide="book-open"></i> Read Me Pls</button>
+    </div>
+
+    <div class="controls">
+        <div class="search-box">
+            <i data-lucide="search"></i>
+            <input id="search" placeholder="search player or server…" />
+        </div>
+
+        <div class="pill-group" id="platformPills">
+            <button class="pill active" data-platform="all">All</button>
+            <button class="pill"        data-platform="PC">PC</button>
+            <button class="pill"        data-platform="Mobile">Mobile</button>
+        </div>
+
+        <select id="sort">
+            <option value="pinned">Sort: pinned + name</option>
+            <option value="name">Sort: server name</option>
+            <option value="top1">Sort: top-1 mass</option>
+            <option value="activity">Sort: most recent</option>
+            <option value="crowns">Sort: total crowns</option>
+            <option value="active">Sort: active snakes</option>
+        </select>
+
+        <label class="toggle-label">
+            <input type="checkbox" id="hideEmpty" checked />
+            <span>hide empty</span>
+        </label>
+    </div>
+
+    <div class="region-row" id="regionPills">
+        <button class="pill active" data-region="all"><i data-lucide="globe"></i> All <span class="count" id="rc-all">0</span></button>
+    </div>
+</header>
+
+<main>
+    <div id="viewGrid"   class="grid"></div>
+    <div id="viewGlobal" style="display:none"></div>
+    <div id="viewCrowns" style="display:none"></div>
+    <div id="viewKills"  style="display:none"></div>
+    <div id="viewReadme" style="display:none">
+        <div class="readme-wrap">
+
+            <section class="readme-hero">
+                <div class="readme-hello">🐍 Hey there!</div>
+                <p>I built LBS Monitor because I play <b>Little Big Snake</b> way too much and I'm always curious who's grinding in the other regions right now. Instead of opening 56 game tabs at once, I made a dashboard.</p>
+                <p class="muted">Built in spare time between actual work. Hobby project, no profit, no ads.</p>
+            </section>
+
+            <section class="readme-section">
+                <h3><i data-lucide="eye"></i> What You're Looking At</h3>
+                <ul>
+                    <li><b>Servers</b> — every arena (PC + Mobile), live top-10 leaderboard, active snake count, connection RTT.</li>
+                    <li><b>Global Top</b> — combined top-10 across every arena, sorted by mass.</li>
+                    <li><b>Crown Leaders</b> — crown leaderboard across all servers.</li>
+                    <li><b>Kill Feed</b> — big snakes that died (≥ 50K mass), live in real time.</li>
+                    <li><b>🗺 Live Map</b> — click the map button on any card to see snake positions in real time. Comes with heatmap, heading arrows, follow-top-1, zoom/pan, etc.</li>
+                </ul>
+            </section>
+
+            <section class="readme-section warn">
+                <h3><i data-lucide="triangle-alert"></i> Honest Talk: This Is BETA</h3>
+                <p>The data here <b>is not the same as what the game shows you</b>. A few things you should know:</p>
+                <ul>
+                    <li>The LBS server pushes leaderboard updates on its own cadence, not ours. Lag of 1-3 seconds is normal.</li>
+                    <li>We only see a <b>subset</b> of snakes — typically the area around the leaderboard or large players. Small snakes in the corner of an arena might not be detected.</li>
+                    <li>Mass values can fluctuate mid-game. Treat them as approximate.</li>
+                    <li>"Disconnected" cards are normal — auto-reconnect usually takes 5-30 seconds.</li>
+                    <li>Kill Feed uses a heuristic on snake-destroy packets. We don't know the actual cause of death (kill, boundary hit, disconnect, boost-suicide).</li>
+                </ul>
+                <p>If a number looks really wrong, it's probably a network glitch, a server lag spike, or a bug in here. Sorry 🙏 — DM me if you find something consistently incorrect.</p>
+            </section>
+
+            <section class="readme-section">
+                <h3><i data-lucide="x-circle"></i> What You CAN'T See</h3>
+                <p>Because we're an anonymous spectator (no account login), we don't have access to:</p>
+                <ul>
+                    <li>Chat / private messages</li>
+                    <li>Friends list / clan members</li>
+                    <li>Achievements / inventory / full skin info</li>
+                    <li>Account ID / level / nickname history</li>
+                    <li><b>All</b> snake positions — only what the server broadcasts publicly</li>
+                    <li>Accurate cause of death</li>
+                </ul>
+            </section>
+
+            <section class="readme-section discord">
+                <h3><i data-lucide="message-circle"></i> Contact / Bugs / Suggestions</h3>
+                <p>DM me on Discord, that's the fastest:</p>
+                <a class="discord-link" href="https://discord.com/users/1134456545527210014" target="_blank" rel="noopener">
+                    <i data-lucide="message-square"></i>
+                    <span>discord.com/users/1134456545527210014</span>
+                    <i data-lucide="external-link" style="opacity:.6"></i>
+                </a>
+                <p class="muted">Open for: bug reports, feature suggestions, talking about LBS, or if you're from the LBS team and have any concerns.</p>
+            </section>
+
+            <section class="readme-section devs">
+                <h3><i data-lucide="shield-check"></i> For the Little Big Snake Team</h3>
+                <p>Hey devs. In short, here's what we do and don't do:</p>
+                <ul>
+                    <li>✅ Use the same public endpoints the regular game client uses (<code>wss://&lt;region&gt;.littlebigsnake.com:9001/9002</code>)</li>
+                    <li>✅ Anonymous spectator using the standard join packet (empty type-9), exactly like a regular player loading into an arena</li>
+                    <li>✅ <b>Read-only</b> — the only outbound packets are the type-9 join and TCP keepalive. We never send move, eat, or any gameplay packet</li>
+                    <li>✅ <b>Public data only</b> — everything shown is what your server already broadcasts to anyone who joins the arena</li>
+                    <li>✅ Tiny footprint — one persistent connection per region/platform, identical to a spectator client</li>
+                    <li>❌ <b>NO</b> reverse-engineered private endpoints, NO auth bypass, NO injection into anyone else's browser</li>
+                    <li>❌ <b>NO</b> reading account-scoped packets (type 106, 116, etc. that require login)</li>
+                    <li>❌ <b>NO</b> commercial use, NO ads, NO data resale, NO mass scraping</li>
+                </ul>
+                <p>If this still isn't welcome, <b>just DM me on the Discord above</b> and I'll take it down. Fans first, no drama.</p>
+            </section>
+
+            <section class="readme-section">
+                <h3><i data-lucide="map"></i> Roadmap / Maybe Later</h3>
+                <ul>
+                    <li>Per-player activity timeline & history</li>
+                    <li>Notable events log (top-1 changes, record breaks)</li>
+                    <li>Mobile UI polish</li>
+                    <li>Persistence so history survives server restarts</li>
+                </ul>
+                <p class="muted">Other ideas? DM me on Discord above.</p>
+            </section>
+
+            <section class="readme-section">
+                <h3><i data-lucide="heart"></i> Credits</h3>
+                <ul>
+                    <li>Inspired by old-school LBS clan dashboards</li>
+                    <li><a href="https://lucide.dev" target="_blank" rel="noopener">Lucide Icons</a> — open source icon set</li>
+                    <li>Arena map background from the public <code>salt.png</code> asset that i found randomly on github</li>
+                </ul>
+                <p>Thanks for stopping by. Have fun monitoring 🐍</p>
+                <p class="muted" style="margin-top:14px">— made with ❤ in spare time</p>
+            </section>
+
+        </div>
+    </div>
+</main>
+
+<div class="modal" id="discModal">
+    <div class="modal-card disclaimer-card">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+            <div>
+                <h3>LBS Monitor <span class="beta-tag">BETA</span></h3>
+                <div class="disclaimer-sub">Read this before using.</div>
+            </div>
+            <button class="close" onclick="closeDisclaimer()"><i data-lucide="x"></i></button>
+        </div>
+
+        <div class="disc-tabs">
+            <button class="disc-tab active" data-disc="users"><i data-lucide="users"></i> For Players</button>
+            <button class="disc-tab"        data-disc="devs"><i data-lucide="shield"></i> For LBS Devs</button>
+        </div>
+
+        <div class="disc-section active" data-disc-pane="users">
+            <div class="disc-callout">
+                <b>⚠ This is a beta tool.</b> Information shown here is <b>not guaranteed to be accurate</b> in real time.
+            </div>
+            <ul>
+                <li><b>Data may be stale or incomplete.</b> Top-10 leaderboards refresh on whatever cadence the game server pushes; live snake positions can lag a few seconds.</li>
+                <li><b>Not all snakes are visible.</b> The arena map only shows snakes the game server has reported to us, which is a subset (typically the area around the leaderboard / large players).</li>
+                <li><b>Connections drop.</b> Servers are reconnected automatically but a card may show "disconnected" for short periods.</li>
+                <li><b>Mass values can spike or drift</b> while a snake is mid-game. Treat them as approximate.</li>
+                <li><b>No accounts, no auth, no chat.</b> This is a read-only viewer. We can't see chat, friends, clans, achievements, or anything tied to a logged-in account.</li>
+                <li><b>Kill Feed is heuristic.</b> "Death" events are detected from snake-destroy packets; we don't know cause of death (kill, boundary, disconnect, self-boost). Threshold is 50K mass.</li>
+                <li><b>Use at your own discretion.</b> Don't make life decisions based on numbers in here.</li>
+            </ul>
+        </div>
+
+        <div class="disc-section" data-disc-pane="devs">
+            <div class="disc-callout">
+                <b>👋 Hello, Little Big Snake team.</b> If anything here concerns you, reach out and we'll make changes.
+            </div>
+            <ul>
+                <li><b>No reverse-engineered private endpoints.</b> We connect to the same public arena WebSockets every game client opens (<span class="muted">wss://&lt;region&gt;.littlebigsnake.com:9001/9002</span>) using the standard spectator-join packet.</li>
+                <li><b>No authentication bypass.</b> We don't have an account, don't claim one, don't read account-scoped packets (type 106, 116, etc.).</li>
+                <li><b>No injection into other clients.</b> We don't modify, MITM, or attack any user's game session. We can only see what the server chooses to broadcast publicly.</li>
+                <li><b>Read-only.</b> The only outbound packets we send are the empty join packet (type 9) and TCP keepalives. We never send move, eat, or any gameplay packet.</li>
+                <li><b>Public data only.</b> Everything displayed (top-10 leaderboard, visible-area snake positions/mass/crowns) is what your game already shows to anyone joining the arena as spectator.</li>
+                <li><b>No scraping at scale.</b> One persistent connection per region/platform, identical to a regular spectator client.</li>
+                <li><b>No commercial use, no ads, no resale of data.</b> Hobby project for the community.</li>
+                <li><b>If this should not exist, contact us</b> and we'll take it down. We're fans first.</li>
+            </ul>
+        </div>
+
+        <div class="disc-callout" style="margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span><b>Contact / takedown / suggestions:</b></span>
+            <a class="discord-link" href="https://discord.com/users/1134456545527210014" target="_blank" rel="noopener" style="margin:0">
+                <i data-lucide="message-square"></i>
+                Discord
+                <i data-lucide="external-link" style="opacity:.6"></i>
+            </a>
+            <span class="muted">— or open the <b>Read Me Pls</b> tab for the long version.</span>
+        </div>
+
+        <div class="disc-foot">
+            <button class="btn-primary" onclick="closeDisclaimer()">
+                <i data-lucide="check"></i> I understand
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="modal">
+    <div class="modal-card">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:8px;">
+            <h3 id="mTitle" style="margin:0;">Player</h3>
+            <button class="close" onclick="closeModal()"><i data-lucide="x"></i></button>
+        </div>
+        <div class="kv" id="mBody"></div>
+    </div>
+</div>
+
+<div class="modal" id="mapModal">
+    <div class="modal-card map-modal-card">
+        <div class="map-head">
+            <h3 id="mapTitle">Arena Map</h3>
+            <button class="icon-btn" id="mapResetBtn" title="Reset view"><i data-lucide="maximize"></i></button>
+            <button class="icon-btn" id="mapFollowBtn" title="Follow top-1"><i data-lucide="target"></i></button>
+            <button class="close" onclick="closeMapModal()"><i data-lucide="x"></i></button>
+        </div>
+        <div class="map-stats">
+            <span><i data-lucide="zap" class="ic-sm"></i> Active: <b id="mapActive">0</b></span>
+            <span><i data-lucide="trending-up" class="ic-sm"></i> Biggest: <b id="mapBiggest">—</b></span>
+            <span><i data-lucide="crown" class="ic-sm"></i> Most crowns: <b id="mapCrowns">—</b></span>
+            <span><i data-lucide="clock" class="ic-sm"></i> Updated: <b id="mapUpdated">—</b></span>
+        </div>
+        <div class="map-canvas-wrap" id="mapWrap">
+            <canvas id="mapCanvas"></canvas>
+            <div class="map-toolbar">
+                <button class="icon-btn" id="mapZoomIn"  title="Zoom in"><i data-lucide="plus"></i></button>
+                <button class="icon-btn" id="mapZoomOut" title="Zoom out"><i data-lucide="minus"></i></button>
+            </div>
+        </div>
+        <div class="map-bottom">
+            <div class="map-legend">
+                <span class="lg"><span class="swatch" style="background:#fbbf24"></span> Top 1</span>
+                <span class="lg"><span class="swatch" style="background:#f59e0b"></span> Top 2-3</span>
+                <span class="lg"><span class="swatch" style="background:#60a5fa"></span> Top 4-10</span>
+                <span class="lg"><span class="swatch" style="background:#94a3b8"></span> Other</span>
+            </div>
+            <div class="map-toggles">
+                <label class="toggle-label"><input type="checkbox" id="mapShowNames"   checked /> names</label>
+                <label class="toggle-label"><input type="checkbox" id="mapShowBg"      checked /> map bg</label>
+                <label class="toggle-label"><input type="checkbox" id="mapScaleMass"   checked /> mass scale</label>
+                <label class="toggle-label"><input type="checkbox" id="mapShowHeading" checked /> heading</label>
+                <label class="toggle-label"><input type="checkbox" id="mapShowHeatmap" />        heatmap</label>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+
+const state = {};
+const meta  = {};
+const cards = new Map();
+const sparkHistory = new Map();
+const SPARK_LIMIT = 30;
+const KILL_FEED_LIMIT_CLIENT = 100;
+const killFeed = [];
+let killBadgeUnseen = 0;
+
+let tab            = 'grid';
+let platformFilter = 'all';
+let regionFilter   = 'all';
+let sortMode       = 'pinned';
+let searchTerm     = '';
+let hideEmpty      = true;
+
+let activeMap = null;
+let mapAnim   = null;
+
+const PINNED_KEY = 'lbs_pinned_v1';
+let pinned = new Set();
+try { pinned = new Set(JSON.parse(localStorage.getItem(PINNED_KEY) || '[]')); } catch (_) {}
+function savePinned() { localStorage.setItem(PINNED_KEY, JSON.stringify([...pinned])); }
+
+let mapBgImage = null;
+let mapBgLoading = false;
+loadMapBg();
+function loadMapBg() {
+    if (mapBgLoading) return;
+    mapBgLoading = true;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = async () => {
+
+        const c = document.createElement('canvas');
+        c.width = img.width; c.height = img.height;
+        const cx = c.getContext('2d');
+        cx.drawImage(img, 0, 0);
+        const data = cx.getImageData(0, 0, c.width, c.height);
+        const px = data.data;
+        for (let i = 0; i < px.length; i += 4) {
+            const r = px[i], g = px[i+1], b = px[i+2];
+
+            if (r > 200 && g < 80 && b > 200) {
+                px[i+3] = 0;
+            }
+        }
+        cx.putImageData(data, 0, 0);
+        try {
+            mapBgImage = await createImageBitmap(c);
+        } catch (_) {
+            mapBgImage = c;
+        }
+    };
+    img.onerror = () => { mapBgLoading = false; };
+    img.src = '/salt.png';
+}
+
+function fmtNum(n) {
+    if (n == null) return '—';
+    if (n >= 1e12) return (n / 1e12).toFixed(2) + 'T';
+    if (n >= 1e9)  return (n / 1e9 ).toFixed(2) + 'B';
+    if (n >= 1e6)  return (n / 1e6 ).toFixed(2) + 'M';
+    if (n >= 1e3)  return (n / 1e3 ).toFixed(1) + 'K';
+    return String(n);
+}
+function ago(ts) {
+    if (!ts) return '—';
+    const s = Math.floor((Date.now() - ts) / 1000);
+    if (s < 60) return s + 's';
+    const m = Math.floor(s / 60);
+    if (m < 60) return m + 'm';
+    return Math.floor(m / 60) + 'h';
+}
+function arenaKey(server, platform) { return `${server}|${platform}`; }
+function el(tag, attrs = {}, ...kids) {
+    const n = document.createElement(tag);
+    for (const k of Object.keys(attrs)) {
+        if (k === 'class') n.className = attrs[k];
+        else if (k === 'dataset') Object.assign(n.dataset, attrs[k]);
+        else if (k.startsWith('on')) n.addEventListener(k.slice(2), attrs[k]);
+        else n.setAttribute(k, attrs[k]);
+    }
+    for (const c of kids) {
+        if (c == null) continue;
+        n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    }
+    return n;
+}
+function renderIcons(scope = document) {
+    if (window.lucide && window.lucide.createIcons) {
+        window.lucide.createIcons({ nameAttr: 'data-lucide', attrs: {}, icons: window.lucide.icons }, scope);
+    }
+}
+
+let ws;
+function connect() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/ws`);
+
+    ws.onopen = () => {
+        document.getElementById('connDot').className = 'dot connected';
+        document.getElementById('connText').textContent = 'live';
+    };
+    ws.onclose = () => {
+        document.getElementById('connDot').className = 'dot disconnected';
+        document.getElementById('connText').textContent = 'reconnecting…';
+        setTimeout(connect, 2000);
+    };
+    ws.onerror = () => { try { ws.close(); } catch (_) {} };
+
+    ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'snapshot') {
+            for (const sv of Object.keys(msg.state)) state[sv] = msg.state[sv];
+            if (msg.meta) for (const sv of Object.keys(msg.meta)) meta[sv] = msg.meta[sv];
+            if (Array.isArray(msg.killFeed)) {
+                killFeed.length = 0;
+                killFeed.push(...msg.killFeed);
+            }
+            buildRegionPills();
+            buildAllCards();
+            applySortAndFilter();
+            updateStats();
+        } else if (msg.type === 'kill') {
+            killFeed.unshift(msg.event);
+            if (killFeed.length > KILL_FEED_LIMIT_CLIENT) killFeed.length = KILL_FEED_LIMIT_CLIENT;
+            if (tab === 'kills') renderKills();
+            else { killBadgeUnseen++; updateKillBadge(); }
+        } else if (msg.type === 'update') {
+            const { server, platform } = msg;
+            if (!state[server]) state[server] = {};
+            if (!state[server][platform]) state[server][platform] = {};
+            const slot = state[server][platform];
+            slot.players      = msg.players;
+            slot.lastUpdate   = msg.lastUpdate;
+            slot.status       = msg.status || 'connected';
+            if (msg.activeSnakes != null) slot.activeSnakes = msg.activeSnakes;
+            if (msg.rtt != null)          slot.rtt          = msg.rtt;
+            pushSpark(server, platform, slot);
+            updateCard(server, platform);
+            applySortAndFilter();
+            updateStats();
+            if (tab === 'global' || tab === 'crowns') renderTab();
+        } else if (msg.type === 'arena') {
+            if (activeMap && activeMap.server === msg.server && activeMap.platform === msg.platform) {
+                activeMap.snakes = msg.snakes;
+                activeMap.lastUpdate = msg.ts;
+                activeMap.top10 = (state[msg.server]?.[msg.platform]?.players) || [];
+                updateMapStats();
+            }
+        }
+    };
+}
+connect();
+
+function pushSpark(server, platform, slot) {
+    const k = arenaKey(server, platform);
+    if (!sparkHistory.has(k)) sparkHistory.set(k, []);
+    const arr = sparkHistory.get(k);
+    const top1mass = slot.players?.[0]?.mass || 0;
+    arr.push({ t: slot.lastUpdate, mass: top1mass });
+    if (arr.length > SPARK_LIMIT) arr.shift();
+}
+
+function buildRegionPills() {
+    const wrap = document.getElementById('regionPills');
+    const regions = new Map();
+    for (const sv of Object.keys(meta)) {
+        const r = meta[sv].region || 'Unknown';
+        regions.set(r, (regions.get(r) || 0) + PLATFORMS.length);
+    }
+    const all = [...regions.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    wrap.innerHTML = '';
+    wrap.appendChild(makeRegionPill('all', 'globe', 'All', 0, true));
+    for (const [r] of all) wrap.appendChild(makeRegionPill(r, regionIcon(r), r, 0));
+    renderIcons(wrap);
+    wrap.querySelectorAll('.pill').forEach(p => p.addEventListener('click', () => {
+        wrap.querySelectorAll('.pill').forEach(x => x.classList.remove('active'));
+        p.classList.add('active');
+        regionFilter = p.dataset.region;
+        applySortAndFilter();
+    }));
+}
+function regionIcon(r) {
+    return ({
+        'Europe': 'flag', 'North America': 'flag', 'South America': 'flag',
+        'Asia': 'flag', 'Africa': 'flag', 'Oceania': 'flag', 'Middle East': 'flag'
+    })[r] || 'globe';
+}
+function makeRegionPill(value, icon, label, count, active) {
+    const b = el('button', {
+        class: 'pill' + (active ? ' active' : ''),
+        dataset: { region: value }
+    });
+    b.innerHTML = `<i data-lucide="${icon}"></i> ${label} <span class="count" data-region-count="${value}">${count}</span>`;
+    return b;
+}
+const PLATFORMS = ['PC', 'Mobile'];
+function recomputeRegionCounts() {
+    const counts = new Map();
+    counts.set('all', 0);
+    for (const sv of Object.keys(state)) {
+        for (const pl of Object.keys(state[sv])) {
+            const slot = state[sv][pl];
+            if (hideEmpty && (!slot.players || slot.players.length === 0)) continue;
+            if (platformFilter !== 'all' && pl !== platformFilter) continue;
+            counts.set('all', (counts.get('all') || 0) + 1);
+            const r = meta[sv]?.region || 'Unknown';
+            counts.set(r, (counts.get(r) || 0) + 1);
+        }
+    }
+    document.querySelectorAll('[data-region-count]').forEach(s => {
+        const v = s.dataset.regionCount;
+        s.textContent = counts.get(v) || 0;
+    });
+}
+
+function buildAllCards() {
+    const grid = document.getElementById('viewGrid');
+    grid.innerHTML = '';
+    cards.clear();
+
+    for (const sv of Object.keys(state)) {
+        for (const pl of Object.keys(state[sv])) {
+            const card = buildCard(sv, pl);
+            cards.set(arenaKey(sv, pl), card);
+            grid.appendChild(card);
+        }
+    }
+    renderIcons(grid);
+
+    for (const sv of Object.keys(state)) {
+        for (const pl of Object.keys(state[sv])) updateCard(sv, pl);
+    }
+}
+
+function buildCard(server, platform) {
+    const k = arenaKey(server, platform);
+    const flag = meta[server]?.flag || '🌐';
+
+    const card = el('div', { class: 'card', id: `card-${server}-${platform}`, dataset: { server, platform } });
+
+    const head = el('div', { class: 'card-head' });
+    const dot  = el('span', { class: 'dot disconnected' });
+    head.appendChild(dot);
+    head.appendChild(el('span', { class: 'flag' }, flag));
+    head.appendChild(el('span', { class: 'card-name' }, server));
+    head.appendChild(el('span', { class: `badge ${platform.toLowerCase()}` }, platform));
+    head.appendChild(el('span', { class: 'rtt-badge', dataset: { rtt: '1' }, title: 'Connection RTT' }, '—'));
+
+    const meta_ = el('span', { class: 'card-meta' });
+    meta_.innerHTML = `<span class="live"><span data-active>0</span> live</span> · <span data-ago>—</span>`;
+    head.appendChild(meta_);
+
+    const pinBtn = el('button', { class: 'icon-btn pin-btn' + (pinned.has(k) ? ' active' : ''), title: 'Pin', dataset: { pin: k } });
+    pinBtn.innerHTML = '<i data-lucide="pin"></i>';
+    pinBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (pinned.has(k)) pinned.delete(k); else pinned.add(k);
+        savePinned();
+        pinBtn.classList.toggle('active');
+        card.classList.toggle('pinned');
+        applySortAndFilter();
+    });
+    head.appendChild(pinBtn);
+
+    const mapBtn = el('button', { class: 'icon-btn map-btn', title: 'Live map' });
+    mapBtn.innerHTML = '<i data-lucide="map"></i>';
+    mapBtn.addEventListener('click', (e) => { e.stopPropagation(); openMapModal(server, platform); });
+    head.appendChild(mapBtn);
+
+    if (pinned.has(k)) card.classList.add('pinned');
+
+    card.appendChild(head);
+
+    const spark = el('div', { class: 'card-spark' });
+    spark.innerHTML = `<svg class="spark-svg" viewBox="0 0 100 18" preserveAspectRatio="none">
+        <path data-spark-path fill="none" stroke="#4ade80" stroke-width="1.2" />
+        <path data-spark-fill fill="rgba(74,222,128,.12)" stroke="none" />
+    </svg><span class="spark-label" data-spark-label>—</span>`;
+    card.appendChild(spark);
+
+    const body = el('div', { class: 'card-body' });
+    const table = el('div', { class: 'table' });
+    const headRow = el('div', { class: 'row head' });
+    headRow.appendChild(el('div', {}, '#'));
+    headRow.appendChild(el('div', {}, 'Player'));
+    headRow.appendChild(el('div', {}, 'Mass'));
+    headRow.appendChild(el('div', {}, '👑'));
+    table.appendChild(headRow);
+
+    for (let i = 0; i < 10; i++) {
+        const row = el('div', { class: 'row', dataset: { rowIdx: String(i) } });
+        row.appendChild(el('div', { class: 'rank',   dataset: { f: 'place'  } }));
+        row.appendChild(el('div', { class: 'name',   dataset: { f: 'name'   } }));
+        row.appendChild(el('div', { class: 'mass',   dataset: { f: 'mass'   } }));
+        row.appendChild(el('div', { class: 'crowns', dataset: { f: 'crowns' } }));
+        table.appendChild(row);
+    }
+    body.appendChild(table);
+
+    const empty = el('div', { class: 'empty-state', dataset: { empty: 'true' } });
+    empty.textContent = 'no leaderboard data yet…';
+    body.appendChild(empty);
+
+    card.appendChild(body);
+    return card;
+}
+
+function updateCard(server, platform) {
+    const k = arenaKey(server, platform);
+    const card = cards.get(k);
+    if (!card) return;
+    const slot = state[server][platform];
+
+    const dot = card.querySelector('.dot');
+    dot.className = 'dot ' + (slot.status || 'connecting');
+
+    card.querySelector('[data-active]').textContent = slot.activeSnakes || 0;
+    card.querySelector('[data-ago]').textContent    = slot.lastUpdate ? ago(slot.lastUpdate) : '—';
+
+    const rttEl = card.querySelector('[data-rtt]');
+    if (rttEl) {
+        if (slot.rtt == null) {
+            rttEl.textContent = '—'; rttEl.className = 'rtt-badge';
+        } else {
+            rttEl.textContent = slot.rtt + 'ms';
+            rttEl.className = 'rtt-badge ' + (slot.rtt < 200 ? 'fast' : slot.rtt < 500 ? 'mid' : 'slow');
+        }
+    }
+
+    const players = slot.players || [];
+    const empty = card.querySelector('[data-empty]');
+    empty.style.display = players.length === 0 ? '' : 'none';
+
+    const rows = card.querySelectorAll('[data-row-idx]');
+    rows.forEach((row, idx) => {
+        const p = players[idx];
+        if (!p) {
+            row.classList.add('empty-row');
+            row.querySelectorAll('div').forEach(c => c.textContent = '');
+            return;
+        }
+        row.classList.remove('empty-row');
+        row.classList.toggle('top1', idx === 0);
+        row.classList.toggle('top2', idx === 1);
+        row.classList.toggle('top3', idx === 2);
+
+        const place  = row.querySelector('[data-f="place"]');
+        const name   = row.querySelector('[data-f="name"]');
+        const mass   = row.querySelector('[data-f="mass"]');
+        const crowns = row.querySelector('[data-f="crowns"]');
+
+        if (place.textContent !== String(p.place)) place.textContent = p.place;
+        if (name.textContent  !== p.name)          name.textContent  = p.name;
+        const newMass = fmtNum(p.mass);
+        if (mass.textContent !== newMass) {
+            mass.textContent = newMass;
+            mass.title = p.mass.toLocaleString();
+        }
+        const c = p.crowns || 0;
+        if (crowns.textContent !== String(c)) crowns.textContent = c;
+        crowns.classList.toggle('zero', c === 0);
+
+        name.dataset.server   = server;
+        name.dataset.platform = platform;
+        name.dataset.account  = p.accountId;
+    });
+
+    drawSpark(card, k);
+}
+
+function drawSpark(card, k) {
+    const arr = sparkHistory.get(k);
+    const path = card.querySelector('[data-spark-path]');
+    const fill = card.querySelector('[data-spark-fill]');
+    const label = card.querySelector('[data-spark-label]');
+    if (!arr || arr.length < 2) {
+        path.setAttribute('d', '');
+        fill.setAttribute('d', '');
+        label.textContent = arr && arr.length ? fmtNum(arr[arr.length - 1].mass) : '—';
+        return;
+    }
+    const max = Math.max(...arr.map(p => p.mass), 1);
+    const min = Math.min(...arr.map(p => p.mass), 0);
+    const range = max - min || 1;
+    const W = 100, H = 18;
+    let d = '';
+    arr.forEach((p, i) => {
+        const x = (i / (arr.length - 1)) * W;
+        const y = H - ((p.mass - min) / range) * (H - 2) - 1;
+        d += (i === 0 ? 'M' : 'L') + x.toFixed(2) + ',' + y.toFixed(2) + ' ';
+    });
+    path.setAttribute('d', d.trim());
+    fill.setAttribute('d', d.trim() + ` L${W},${H} L0,${H} Z`);
+    label.textContent = fmtNum(arr[arr.length - 1].mass);
+}
+
+function applySortAndFilter() {
+    const grid = document.getElementById('viewGrid');
+    const items = [...cards.entries()];
+
+    items.sort(([ka, a], [kb, b]) => {
+        const [sa, pa] = ka.split('|'), [sb, pb] = kb.split('|');
+        const slotA = state[sa][pa], slotB = state[sb][pb];
+
+        if (sortMode === 'pinned') {
+            const pinA = pinned.has(ka) ? 0 : 1;
+            const pinB = pinned.has(kb) ? 0 : 1;
+            if (pinA !== pinB) return pinA - pinB;
+        } else if (sortMode === 'top1') {
+            const ma = slotA.players?.[0]?.mass || 0;
+            const mb = slotB.players?.[0]?.mass || 0;
+            if (mb !== ma) return mb - ma;
+        } else if (sortMode === 'activity') {
+            const ta = slotA.lastUpdate || 0;
+            const tb = slotB.lastUpdate || 0;
+            if (tb !== ta) return tb - ta;
+        } else if (sortMode === 'crowns') {
+            const ca = (slotA.players || []).reduce((s, p) => s + (p.crowns || 0), 0);
+            const cb = (slotB.players || []).reduce((s, p) => s + (p.crowns || 0), 0);
+            if (cb !== ca) return cb - ca;
+        } else if (sortMode === 'active') {
+            const ca = slotA.activeSnakes || 0;
+            const cb = slotB.activeSnakes || 0;
+            if (cb !== ca) return cb - ca;
+        }
+        return ka.localeCompare(kb);
+    });
+
+    items.forEach(([k, card], idx) => {
+        card.style.order = idx;
+        const [sv, pl] = k.split('|');
+        const slot = state[sv][pl];
+        const players = slot.players || [];
+
+        let visible = true;
+        if (platformFilter !== 'all' && pl !== platformFilter) visible = false;
+        if (regionFilter   !== 'all' && (meta[sv]?.region !== regionFilter)) visible = false;
+        if (hideEmpty && players.length === 0) visible = false;
+        if (visible && searchTerm) {
+            const q = searchTerm.toLowerCase();
+            const hitName = players.some(p => p.name.toLowerCase().includes(q));
+            const hitSrv  = sv.toLowerCase().includes(q);
+            if (!hitName && !hitSrv) visible = false;
+        }
+
+        card.classList.toggle('hidden', !visible);
+    });
+
+    recomputeRegionCounts();
+}
+
+function renderTab() {
+    if (tab === 'global') document.getElementById('viewGlobal').innerHTML = renderGlobal('mass');
+    if (tab === 'crowns') document.getElementById('viewCrowns').innerHTML = renderGlobal('crowns');
+    if (tab === 'kills')  renderKills();
+}
+
+function renderKills() {
+    const view = document.getElementById('viewKills');
+    if (killFeed.length === 0) {
+        view.innerHTML = `<div class="kill-empty">
+            <i data-lucide="skull" style="width:32px;height:32px;opacity:.4"></i>
+            <div style="margin-top:10px">No kills logged yet. Big snakes will show up here when they die.</div>
+            <div style="margin-top:6px;font-size:11px">threshold: 50K mass</div>
+        </div>`;
+        renderIcons(view);
+        return;
+    }
+    view.innerHTML = `<div class="kill-feed">${killFeed.map(k => {
+        const flag = meta[k.server]?.flag || '🌐';
+        return `<div class="kill-row">
+            <span class="skull"><i data-lucide="skull"></i></span>
+            <span class="name">${escapeHtml(k.name || '?')}</span>
+            <span class="mass">${fmtNum(k.mass)}</span>
+            <span class="crowns ${(k.crowns||0)===0?'zero':''}">${k.crowns || 0}👑</span>
+            <span class="arena">${flag} ${escapeHtml(k.server)} <span class="badge ${k.platform.toLowerCase()}">${k.platform}</span> · <span class="ago">${ago(k.ts)} ago</span></span>
+        </div>`;
+    }).join('')}</div>`;
+    renderIcons(view);
+}
+
+function updateKillBadge() {
+    const b = document.getElementById('killBadge');
+    if (!b) return;
+    if (killBadgeUnseen <= 0) { b.style.display = 'none'; return; }
+    b.style.display = '';
+    b.textContent = killBadgeUnseen > 99 ? '99+' : killBadgeUnseen;
+}
+
+function renderGlobal(sortKey) {
+    const all = [];
+    for (const sv of Object.keys(state)) {
+        if (regionFilter !== 'all' && (meta[sv]?.region !== regionFilter)) continue;
+        for (const pl of Object.keys(state[sv])) {
+            if (platformFilter !== 'all' && pl !== platformFilter) continue;
+            const players = state[sv][pl].players || [];
+            for (const p of players) {
+                if (searchTerm && !p.name.toLowerCase().includes(searchTerm.toLowerCase())) continue;
+                all.push({ ...p, server: sv, platform: pl });
+            }
+        }
+    }
+    if (sortKey === 'crowns') all.sort((a,b) => (b.crowns - a.crowns) || (b.mass - a.mass));
+    else                      all.sort((a,b) => b.mass - a.mass);
+
+    const top = all.slice(0, 100);
+    if (top.length === 0) return `<div class="empty-state">No data yet…</div>`;
+
+    return `<div class="global-wrap"><div class="global-table">
+        <div class="row head">
+            <div>#</div><div>Player</div><div>Mass</div><div>👑</div>
+            <div class="col-arena">Arena</div><div class="col-acc">Account</div>
+        </div>
+        ${top.map((p, i) => {
+            const rankClass = i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : '';
+            const flag = (meta[p.server]?.flag) || '🌐';
+            return `<div class="row ${rankClass}">
+                <div class="rank">${i + 1}</div>
+                <div class="name" data-server="${p.server}" data-platform="${p.platform}" data-account="${p.accountId}">${escapeHtml(p.name)}</div>
+                <div class="mass">${fmtNum(p.mass)}</div>
+                <div class="crowns ${(p.crowns||0)===0?'zero':''}">${p.crowns || 0}</div>
+                <div class="arena col-arena"><span class="flag">${flag}</span>${p.server} <span class="badge ${p.platform.toLowerCase()}">${p.platform}</span></div>
+                <div class="rank col-acc">${p.accountId}</div>
+            </div>`;
+        }).join('')}
+    </div></div>`;
+}
+
+function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[c]));
+}
+
+function updateStats() {
+    let connected = 0, total = 0;
+    let connectedPC = 0, connectedMobile = 0;
+    let players = 0, crownTotal = 0, activeTotal = 0;
+    let biggest = null, mostCrowns = null;
+
+    for (const sv of Object.keys(state)) {
+        for (const pl of Object.keys(state[sv])) {
+            total++;
+            const slot = state[sv][pl];
+            if (slot.status === 'connected') {
+                connected++;
+                if (pl === 'PC') connectedPC++; else connectedMobile++;
+            }
+            activeTotal += slot.activeSnakes || 0;
+            for (const p of (slot.players || [])) {
+                players++;
+                crownTotal += (p.crowns || 0);
+                if (!biggest    || p.mass   > biggest.mass)       biggest    = { ...p, server: sv, platform: pl };
+                if (!mostCrowns || p.crowns > mostCrowns.crowns)  mostCrowns = { ...p, server: sv, platform: pl };
+            }
+        }
+    }
+
+    setText('stConnected',      `${connected} / ${total}`);
+    setText('stConnectedHint',  `PC ${connectedPC} · Mobile ${connectedMobile}`);
+    setText('stActive',         activeTotal);
+    setText('stPlayers',        players);
+    setText('stCrownTotal',     crownTotal);
+
+    if (biggest) {
+        setText('stBiggest', fmtNum(biggest.mass));
+        const flag = meta[biggest.server]?.flag || '';
+        setText('stBiggestHint', `${biggest.name} · ${flag} ${biggest.server} ${biggest.platform}`);
+    }
+    if (mostCrowns && mostCrowns.crowns > 0) {
+        setText('stCrowns', mostCrowns.crowns + ' 👑');
+        const flag = meta[mostCrowns.server]?.flag || '';
+        setText('stCrownsHint', `${mostCrowns.name} · ${flag} ${mostCrowns.server} ${mostCrowns.platform}`);
+    } else {
+        setText('stCrowns', '0');
+        setText('stCrownsHint', '—');
+    }
+}
+function setText(id, v) {
+    const n = document.getElementById(id);
+    if (n && n.textContent !== String(v)) n.textContent = v;
+}
+
+setInterval(() => {
+    for (const [k, card] of cards) {
+        const [sv, pl] = k.split('|');
+        const slot = state[sv]?.[pl];
+        if (!slot) continue;
+        const a = card.querySelector('[data-ago]');
+        if (a) a.textContent = slot.lastUpdate ? ago(slot.lastUpdate) : '—';
+    }
+    if (activeMap) updateMapStats(true);
+}, 1000);
+
+document.getElementById('search').addEventListener('input', (e) => {
+    searchTerm = e.target.value.trim();
+    applySortAndFilter();
+    if (tab === 'global' || tab === 'crowns') renderTab();
+});
+document.querySelectorAll('#platformPills .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('#platformPills .pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        platformFilter = btn.dataset.platform;
+        applySortAndFilter();
+        if (tab === 'global' || tab === 'crowns') renderTab();
+    });
+});
+document.getElementById('sort').addEventListener('change', (e) => {
+    sortMode = e.target.value; applySortAndFilter();
+});
+document.getElementById('hideEmpty').addEventListener('change', (e) => {
+    hideEmpty = e.target.checked; applySortAndFilter();
+});
+document.querySelectorAll('.tabs .tab').forEach(t => {
+    t.addEventListener('click', () => {
+        document.querySelectorAll('.tabs .tab').forEach(x => x.classList.remove('active'));
+        t.classList.add('active');
+        tab = t.dataset.tab;
+        document.getElementById('viewGrid').style.display   = tab === 'grid'   ? '' : 'none';
+        document.getElementById('viewGlobal').style.display = tab === 'global' ? '' : 'none';
+        document.getElementById('viewCrowns').style.display = tab === 'crowns' ? '' : 'none';
+        document.getElementById('viewKills').style.display  = tab === 'kills'  ? '' : 'none';
+        document.getElementById('viewReadme').style.display = tab === 'readme' ? '' : 'none';
+        if (tab === 'kills') { killBadgeUnseen = 0; updateKillBadge(); }
+        if (tab === 'readme') renderIcons(document.getElementById('viewReadme'));
+        if (tab !== 'grid' && tab !== 'readme') renderTab();
+    });
+});
+
+document.addEventListener('click', (e) => {
+    const el = e.target.closest('.name[data-account]');
+    if (!el) return;
+    const sv = el.dataset.server, pl = el.dataset.platform, acc = +el.dataset.account;
+    const slot = state[sv]?.[pl];
+    if (!slot) return;
+    const p = (slot.players || []).find(x => x.accountId === acc);
+    if (!p) return;
+    document.getElementById('mTitle').textContent = p.name;
+    const flag = meta[sv]?.flag || '';
+    const region = meta[sv]?.region || '';
+    document.getElementById('mBody').innerHTML = `
+        <div class="k">Server</div>     <div>${flag} ${escapeHtml(sv)} <span class="badge ${pl.toLowerCase()}">${pl}</span></div>
+        <div class="k">Region</div>     <div>${escapeHtml(region)}</div>
+        <div class="k">Place</div>      <div>#${p.place}</div>
+        <div class="k">Mass</div>       <div>${fmtNum(p.mass)} <span style="color:var(--text-dim)">(${p.mass.toLocaleString()})</span></div>
+        <div class="k">Crowns</div>     <div>${p.crowns} 👑</div>
+        <div class="k">Skin ID</div>    <div>${p.skin}</div>
+        <div class="k">Flags</div>      <div>${p.flags} <span style="color:var(--text-dim)">(0b${p.flags.toString(2).padStart(8,'0')})</span></div>
+        <div class="k">Account ID</div> <div>${p.accountId}</div>
+        <div class="k">Session ID</div> <div>${p.id}</div>
+    `;
+    document.getElementById('modal').classList.add('open');
+    renderIcons(document.getElementById('modal'));
+});
+function closeModal()    { document.getElementById('modal').classList.remove('open'); }
+document.getElementById('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeModal();
+        if (document.getElementById('mapModal').classList.contains('open')) closeMapModal();
+        if (document.getElementById('discModal').classList.contains('open')) closeDisclaimer();
+    }
+});
+
+const WORLD_SIZE = 65536;
+const mapView = { tx: 0, ty: 0, scale: 1, follow: false };
+let mapShowNames   = true;
+let mapShowBg      = true;
+let mapScaleMass   = true;
+let mapShowHeading = true;
+let mapShowHeatmap = false;
+let heatmap = null; // { w, h, data: Float32Array }
+
+document.getElementById('mapShowNames').addEventListener('change',   e => { mapShowNames   = e.target.checked; });
+document.getElementById('mapShowBg').addEventListener('change',      e => { mapShowBg      = e.target.checked; });
+document.getElementById('mapScaleMass').addEventListener('change',   e => { mapScaleMass   = e.target.checked; });
+document.getElementById('mapShowHeading').addEventListener('change', e => { mapShowHeading = e.target.checked; });
+document.getElementById('mapShowHeatmap').addEventListener('change', e => { mapShowHeatmap = e.target.checked; if (!mapShowHeatmap) heatmap = null; });
+
+document.getElementById('mapResetBtn').addEventListener('click', () => { mapView.tx = 0; mapView.ty = 0; mapView.scale = 1; mapView.follow = false; document.getElementById('mapFollowBtn').classList.remove('active'); });
+document.getElementById('mapFollowBtn').addEventListener('click', () => {
+    mapView.follow = !mapView.follow;
+    document.getElementById('mapFollowBtn').classList.toggle('active', mapView.follow);
+});
+document.getElementById('mapZoomIn').addEventListener('click',  () => zoomMap(1.5));
+document.getElementById('mapZoomOut').addEventListener('click', () => zoomMap(1/1.5));
+
+function zoomMap(factor) {
+    const wrap = document.getElementById('mapWrap');
+    const cx = wrap.clientWidth / 2, cy = wrap.clientHeight / 2;
+    const newScale = Math.max(0.5, Math.min(8, mapView.scale * factor));
+    const k = newScale / mapView.scale;
+    mapView.tx = cx - (cx - mapView.tx) * k;
+    mapView.ty = cy - (cy - mapView.ty) * k;
+    mapView.scale = newScale;
+    mapView.follow = false;
+    document.getElementById('mapFollowBtn').classList.remove('active');
+}
+
+(function setupMapInput() {
+    const wrap = document.getElementById('mapWrap');
+    let dragging = false, startX = 0, startY = 0, startTX = 0, startTY = 0;
+    wrap.addEventListener('mousedown', (e) => {
+        dragging = true; startX = e.clientX; startY = e.clientY;
+        startTX = mapView.tx; startTY = mapView.ty;
+        wrap.classList.add('grabbing');
+        mapView.follow = false;
+        document.getElementById('mapFollowBtn').classList.remove('active');
+    });
+    window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        mapView.tx = startTX + (e.clientX - startX);
+        mapView.ty = startTY + (e.clientY - startY);
+    });
+    window.addEventListener('mouseup', () => { dragging = false; wrap.classList.remove('grabbing'); });
+
+    wrap.addEventListener('wheel', (e) => {
+        if (!activeMap) return;
+        e.preventDefault();
+        const rect = wrap.getBoundingClientRect();
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        const factor = e.deltaY < 0 ? 1.15 : 1/1.15;
+        const newScale = Math.max(0.5, Math.min(8, mapView.scale * factor));
+        const k = newScale / mapView.scale;
+        mapView.tx = mx - (mx - mapView.tx) * k;
+        mapView.ty = my - (my - mapView.ty) * k;
+        mapView.scale = newScale;
+        mapView.follow = false;
+        document.getElementById('mapFollowBtn').classList.remove('active');
+    }, { passive: false });
+})();
+
+function openMapModal(server, platform) {
+    activeMap = { server, platform, snakes: [], top10: [], lastUpdate: 0 };
+    heatmap = null;
+    document.getElementById('mapTitle').innerHTML =
+        `${meta[server]?.flag || '🌐'} ${escapeHtml(server)} <span class="badge ${platform.toLowerCase()}">${platform}</span>`;
+    document.getElementById('mapModal').classList.add('open');
+    renderIcons(document.getElementById('mapModal'));
+    if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'subscribe', server, platform }));
+    }
+    activeMap.top10 = state[server]?.[platform]?.players || [];
+    mapView.tx = 0; mapView.ty = 0; mapView.scale = 1; mapView.follow = false;
+    if (mapAnim) cancelAnimationFrame(mapAnim);
+    mapLoop();
+    updateMapStats();
+}
+
+function closeMapModal() {
+    document.getElementById('mapModal').classList.remove('open');
+    if (activeMap && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'unsubscribe', server: activeMap.server, platform: activeMap.platform }));
+    }
+    activeMap = null;
+    if (mapAnim) cancelAnimationFrame(mapAnim);
+    mapAnim = null;
+}
+document.getElementById('mapModal').addEventListener('click', (e) => {
+    if (e.target.id === 'mapModal') closeMapModal();
+});
+
+function updateMapStats(timeOnly) {
+    if (!activeMap) return;
+    if (!timeOnly) {
+        const slot = state[activeMap.server]?.[activeMap.platform];
+        const active = slot?.activeSnakes || (activeMap.snakes?.length || 0);
+        setText('mapActive', active);
+
+        let biggest = null, mostC = null;
+        for (const s of activeMap.snakes) {
+            const mass = s[3], crowns = s[4], name = s[7];
+            if (!biggest || mass > biggest.mass)     biggest = { name, mass };
+            if (!mostC   || crowns > mostC.crowns)   mostC   = { name, crowns };
+        }
+        setText('mapBiggest', biggest ? `${biggest.name} (${fmtNum(biggest.mass)})` : '—');
+        setText('mapCrowns',  mostC && mostC.crowns > 0 ? `${mostC.name} (${mostC.crowns}👑)` : '—');
+    }
+    setText('mapUpdated', activeMap.lastUpdate ? ago(activeMap.lastUpdate) + ' ago' : '—');
+}
+
+function mapLoop() {
+    if (!activeMap) return;
+    drawMap();
+    mapAnim = requestAnimationFrame(mapLoop);
+}
+
+function drawMap() {
+    const canvas = document.getElementById('mapCanvas');
+    const ctx = canvas.getContext('2d');
+    const wrap = document.getElementById('mapWrap');
+    const cssW = wrap.clientWidth, cssH = wrap.clientHeight;
+    const dpr  = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== cssW * dpr || canvas.height !== cssH * dpr) {
+        canvas.width  = cssW * dpr;
+        canvas.height = cssH * dpr;
+    }
+    const W = canvas.width, H = canvas.height, S = Math.min(W, H);
+
+    const top10 = activeMap.top10 || [];
+    const idToPlace = new Map();
+    for (const p of top10) idToPlace.set(p.id, p.place);
+
+    if (mapView.follow && activeMap.snakes && activeMap.snakes.length) {
+        let target = null;
+        for (const s of activeMap.snakes) {
+            const place = idToPlace.get(s[0]);
+            if (place === 1) { target = s; break; }
+        }
+        if (target) {
+
+            const baseX = (W - S) / 2 + 4 + (target[1] / WORLD_SIZE) * (S - 8);
+            const baseY = (H - S) / 2 + 4 + (target[2] / WORLD_SIZE) * (S - 8);
+            mapView.scale = Math.max(mapView.scale, 2);
+            const k = mapView.scale;
+            mapView.tx = (W / 2) - baseX * k;
+            mapView.ty = (H / 2) - baseY * k;
+        }
+    }
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.setTransform(mapView.scale, 0, 0, mapView.scale, mapView.tx, mapView.ty);
+
+    if (mapShowBg && mapBgImage) {
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(mapBgImage, (W - S) / 2 + 4, (H - S) / 2 + 4, S - 8, S - 8);
+        ctx.restore();
+    } else {
+
+        ctx.fillStyle = 'rgba(255,255,255,.03)';
+        const grid = S / 16;
+        for (let x = grid; x < W; x += grid) {
+            for (let y = grid; y < H; y += grid) {
+                ctx.beginPath(); ctx.arc(x, y, 1, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+    }
+
+    const cx = W / 2, cy = H / 2, R = S / 2 - 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(96,165,250,.3)';
+    ctx.lineWidth = 1.5 / mapView.scale;
+    ctx.stroke();
+
+    if (!activeMap.snakes || activeMap.snakes.length === 0) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = 'rgba(255,255,255,.4)';
+        ctx.font = `${14 * dpr}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('waiting for snake data…', W / 2, H / 2);
+        return;
+    }
+
+    const worldToCanvas = (wx, wy) => ({
+        x: ((wx / WORLD_SIZE) * (S - 8)) + (W - S) / 2 + 4,
+        y: ((wy / WORLD_SIZE) * (S - 8)) + (H - S) / 2 + 4
+    });
+
+    if (mapShowHeatmap) {
+        const HM = 64;
+        if (!heatmap || heatmap.w !== HM) {
+            heatmap = { w: HM, h: HM, data: new Float32Array(HM * HM) };
+        }
+
+        for (let i = 0; i < heatmap.data.length; i++) heatmap.data[i] *= 0.96;
+
+        for (const s of activeMap.snakes) {
+            const cellX = Math.floor((s[1] / WORLD_SIZE) * HM);
+            const cellY = Math.floor((s[2] / WORLD_SIZE) * HM);
+            if (cellX >= 0 && cellX < HM && cellY >= 0 && cellY < HM) {
+                heatmap.data[cellY * HM + cellX] += 1 + Math.log10((s[3] || 1) + 1) * 0.4;
+            }
+        }
+
+        let max = 0;
+        for (let i = 0; i < heatmap.data.length; i++) if (heatmap.data[i] > max) max = heatmap.data[i];
+        if (max > 0) {
+            const cellW = (S - 8) / HM;
+            const baseX = (W - S) / 2 + 4, baseY = (H - S) / 2 + 4;
+            for (let y = 0; y < HM; y++) for (let x = 0; x < HM; x++) {
+                const v = heatmap.data[y * HM + x] / max;
+                if (v < 0.05) continue;
+                ctx.fillStyle = `rgba(${250 - v*100|0},${100 + v*80|0},${50 - v*40|0},${v * 0.6})`;
+                ctx.fillRect(baseX + x * cellW, baseY + y * cellW, cellW * 1.05, cellW * 1.05);
+            }
+        }
+    }
+
+    const snakes = activeMap.snakes.slice().sort((a, b) => a[3] - b[3]);
+    for (const s of snakes) {
+        const [id, x, y, mass, crowns, rank, isPlayer, name, heading] = s;
+        const p = worldToCanvas(x, y);
+        const place = idToPlace.get(id);
+        let color, baseR;
+        if (place === 1)               { color = '#fbbf24'; baseR = 7; }
+        else if (place && place <= 3)  { color = '#f59e0b'; baseR = 5.5; }
+        else if (place && place <= 10) { color = '#60a5fa'; baseR = 4.5; }
+        else                            { color = '#94a3b8'; baseR = 3; }
+
+        let r = baseR;
+        if (mapScaleMass && mass > 0) {
+            r = baseR + Math.log10(mass + 1) * 0.6;
+        }
+        r *= dpr / mapView.scale;
+
+        if (place && place <= 3) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r * 2.2, 0, Math.PI * 2);
+            const grad = ctx.createRadialGradient(p.x, p.y, r * 0.3, p.x, p.y, r * 2.2);
+            grad.addColorStop(0, color + 'aa');
+            grad.addColorStop(1, color + '00');
+            ctx.fillStyle = grad;
+            ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (place && place <= 3) {
+            ctx.lineWidth = 1 / mapView.scale;
+            ctx.strokeStyle = '#0008';
+            ctx.stroke();
+        }
+
+        if (mapShowHeading && place && place <= 10 && heading != null) {
+            const angle = (heading / 256) * Math.PI * 2 - Math.PI / 2;
+            const len = r * 2.2;
+            const ax = p.x + Math.cos(angle) * len;
+            const ay = p.y + Math.sin(angle) * len;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(ax, ay);
+            ctx.lineWidth = Math.max(1, r * 0.35);
+            ctx.strokeStyle = color;
+            ctx.stroke();
+
+            const ah = r * 0.7;
+            ctx.beginPath();
+            ctx.moveTo(ax, ay);
+            ctx.lineTo(ax - Math.cos(angle - 0.5) * ah, ay - Math.sin(angle - 0.5) * ah);
+            ctx.lineTo(ax - Math.cos(angle + 0.5) * ah, ay - Math.sin(angle + 0.5) * ah);
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.fill();
+        }
+
+        if (mapShowNames && place && place <= 5 && name) {
+            const fs = (place === 1 ? 12 : 11) * dpr / mapView.scale;
+            ctx.font = `${fs}px ui-sans-serif, system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.lineWidth = 3 / mapView.scale;
+            ctx.strokeStyle = 'rgba(0,0,0,.7)';
+            ctx.strokeText(name, p.x, p.y - r - 2);
+            ctx.fillStyle = place === 1 ? '#fbbf24' : '#e8ecf6';
+            ctx.fillText(name, p.x, p.y - r - 2);
+        }
+    }
+}
+
+window.addEventListener('resize', () => { if (activeMap) drawMap(); });
+
+const DISCLAIMER_KEY = 'lbs_disclaimer_seen_v1';
+function openDisclaimer() {
+    document.getElementById('discModal').classList.add('open');
+    renderIcons(document.getElementById('discModal'));
+}
+function closeDisclaimer() {
+    document.getElementById('discModal').classList.remove('open');
+    try { localStorage.setItem(DISCLAIMER_KEY, '1'); } catch (_) {}
+}
+document.getElementById('infoBtn').addEventListener('click', openDisclaimer);
+document.getElementById('discModal').addEventListener('click', (e) => {
+    if (e.target.id === 'discModal') closeDisclaimer();
+});
+document.querySelectorAll('.disc-tab').forEach(t => {
+    t.addEventListener('click', () => {
+        document.querySelectorAll('.disc-tab').forEach(x => x.classList.remove('active'));
+        t.classList.add('active');
+        document.querySelectorAll('[data-disc-pane]').forEach(p => p.classList.remove('active'));
+        document.querySelector(`[data-disc-pane="${t.dataset.disc}"]`).classList.add('active');
+    });
+});
+
+try {
+    if (!localStorage.getItem(DISCLAIMER_KEY)) openDisclaimer();
+} catch (_) { openDisclaimer(); }
+
+renderIcons();
+</script>
+</body>
+</html>
